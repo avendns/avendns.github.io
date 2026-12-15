@@ -7,23 +7,20 @@
   catch { return; }
   if (backend.protocol !== 'https:' || !crypto.randomUUID) return;
 
-  const day = new Date().toISOString().slice(0, 10);
-  let browserId;
-  try {
-    if (sessionStorage.getItem('aven-analytics-reported') === day) return;
-    const stored = JSON.parse(localStorage.getItem('aven-analytics-browser') || 'null');
-    if (stored?.day === day && /^[a-f0-9]{32}$/.test(stored.id)) browserId = stored.id;
-  } catch { /* Continue without storage where it is unavailable. */ }
-
-  if (!browserId) {
-    browserId = crypto.randomUUID().replaceAll('-', '');
-    try { localStorage.setItem('aven-analytics-browser', JSON.stringify({ day, id: browserId })); }
-    catch { /* This page can still be counted. */ }
-  }
-
+  let lastDay, browserId;
   function recordVisit() {
     if (document.visibilityState !== 'visible') return;
-    document.removeEventListener('visibilitychange', recordVisit);
+    const day = new Date().toISOString().slice(0, 10);
+    if (lastDay !== day) {
+      lastDay = day;
+      browserId = crypto.randomUUID().replaceAll('-', '');
+      try {
+        const key = 'aven-analytics-browser';
+        const stored = JSON.parse(localStorage.getItem(key) || 'null');
+        if (stored?.day === day && /^[a-f0-9]{32}$/.test(stored.id)) browserId = stored.id;
+        else localStorage.setItem(key, JSON.stringify({ day, id: browserId }));
+      } catch { /* Reuse this page's temporary identifier. */ }
+    }
     fetch(new URL('/visit', backend), {
       method: 'POST',
       body: browserId,
@@ -31,12 +28,10 @@
       credentials: 'omit',
       keepalive: true,
       referrerPolicy: 'no-referrer'
-    }).then(() => {
-      try { sessionStorage.setItem('aven-analytics-reported', day); }
-      catch { /* Server-side deduplication remains active. */ }
-    }).catch(() => { /* An unavailable counter must never affect the website. */ });
+    }).catch(() => {});
   }
 
   document.addEventListener('visibilitychange', recordVisit);
+  window.setInterval(recordVisit, 25000);
   recordVisit();
 })();
