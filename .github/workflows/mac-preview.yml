@@ -13,7 +13,7 @@ jobs:
         include:
           - chip: Apple-Silicon
             arch: arm64
-            runner: macos-latest
+            runner: macos-26-intel
             sha: d908201af5fb09c111c09318f7ab30a9d8d7bbacce960b327f18093a946940d5
           - chip: Intel
             arch: x86_64
@@ -50,4 +50,5 @@ jobs:
           path: '*.dmg'
           compression-level: 0
           if-no-files-found: error
+
 
