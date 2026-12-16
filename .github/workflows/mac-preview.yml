@@ -1,0 +1,50 @@
+name: Package Mac previews
+on:
+  push:
+    branches: [packaging/mac-preview]
+permissions:
+  contents: read
+jobs:
+  disk:
+    runs-on: macos-15
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        include:
+          - chip: Apple-Silicon
+            arch: arm64
+            sha: d908201af5fb09c111c09318f7ab30a9d8d7bbacce960b327f18093a946940d5
+          - chip: Intel
+            arch: x86_64
+            sha: 47aa33f020da40cc07f82dc687fac7f1f361944c899908357a20bb1949daff42
+    steps:
+      - name: Package and verify
+        env:
+          CHIP: ${{ matrix.chip }}
+          ARCH: ${{ matrix.arch }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          set -euo pipefail
+          name="Aven-DNS-Mac-$CHIP-Preview"
+          curl -fsSL --retry 3 "https://github.com/avendns/avendns.github.io/releases/download/mac-v2.7.1-preview.1/$name.zip" -o source.zip
+          echo "$SHA  source.zip" | shasum -a 256 -c -
+          mkdir source mounted
+          ditto -x -k source.zip source
+          ln -s /Applications source/Applications
+          hdiutil create -quiet -volname "Aven DNS $CHIP" -fs HFS+ -srcfolder source -format UDZO "$name.dmg"
+          hdiutil verify "$name.dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$PWD/mounted" "$name.dmg"
+          trap 'hdiutil detach "$PWD/mounted"' EXIT
+          test "$(readlink mounted/Applications)" = /Applications
+          app="mounted/Aven DNS.app/Contents"
+          plutil -lint "$app/Info.plist"
+          test -x "$app/MacOS/AvenDNS"
+          lipo "$app/MacOS/AvenDNS" -verify_arch "$ARCH"
+          diff -qr "source/Aven DNS.app" "mounted/Aven DNS.app"
+          shasum -a 256 "$name.dmg"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mac-${{ matrix.chip }}
+          path: '*.dmg'
+          compression-level: 0
+          if-no-files-found: error
