@@ -21,18 +21,19 @@
 
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   if ('IntersectionObserver' in window && !motionPreference.matches) {
-    const targets = document.querySelectorAll('.section-head, .feature-list article, .faq .section-head, .closing');
+    const targets = document.querySelectorAll('.section-head, .feature-list article, .showcase-layout, #download-tutorial video, .faq details, .closing, .prose > h2, .facts > div');
     const reveal = new IntersectionObserver(items => {
+      let stagger = 0;
       for (const item of items) {
         if (!item.isIntersecting) continue;
         reveal.unobserve(item.target);
         item.target.classList.remove('waiting-for-reveal');
         if (!motionPreference.matches && item.target.animate)
           item.target.animate(
-            [{opacity:0, transform:'translateY(38px)'},{opacity:1,transform:'none'}],
-            {duration:640,easing:'cubic-bezier(.16,1,.3,1)'});
+            [{opacity:0, transform:item.target.matches('.showcase-layout, details, video, .closing') ? 'none' : 'translateY(44px) scale(.975)'},{opacity:1,transform:'none'}],
+            {duration:940,delay:Math.min(stagger++,3)*85,fill:'backwards',easing:'cubic-bezier(.2,.72,.2,1)'});
       }
-    }, {threshold:.10});
+    }, {threshold:0,rootMargin:"0px 0px -3%"});
     targets.forEach(el => {
       if (el.getBoundingClientRect().top > innerHeight + 20) {
         el.classList.add('waiting-for-reveal');
@@ -101,6 +102,18 @@
   const title = document.getElementById('screen-title');
   const description = document.getElementById('screen-description');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // Warm the next view on intent, without downloading the whole gallery.
+  const warmed = new Map();
+  tabs.forEach((tab, i) => {
+    const warm = () => {
+      if (warmed.has(i) || navigator.connection?.saveData) return;
+      const img = new Image();
+      warmed.set(i, img);
+      img.src = new URL(screens[i][0] + '.webp', original.src).href;
+    };
+    tab.addEventListener('pointerenter', warm);
+    tab.addEventListener('focus', warm);
+  });
   let pending = 0;
   let currentIndex = 0;
   let copyTransition;
@@ -144,17 +157,26 @@
         const layer = outgoing;
         layer.animate([
           {opacity:1,transform:'translateX(0) scale(1)'},
-          {opacity:0,transform:'translateX(' + (-direction * 11) + '%) scale(.98)'}
-        ],{duration:480,easing:'cubic-bezier(.3,.55,.3,1)'}).onfinish = () => layer.remove();
+          {opacity:0,transform:'translateX(' + (-direction * 18) + '%) scale(.94)'}
+        ],{duration:780,easing:'cubic-bezier(.3,.55,.3,1)'}).onfinish = () => layer.remove();
         transition = original.animate([
-          {opacity:.12,transform:'translateX(' + (direction * 12) + '%) scale(1.025)'},
+          {opacity:.12,transform:'translateX(' + (direction * 22) + '%) scale(.955)'},
           {opacity:1,transform:'none'}
-        ],{duration:570,easing:'cubic-bezier(.18,.75,.22,1)'});
-        copyTransition = title.parentElement.animate([{opacity:.3,transform:'translateY(8px)'},{opacity:1,transform:'none'}],
-          {duration:390,easing:'ease-out'});
+        ],{duration:980,easing:'cubic-bezier(.18,.75,.22,1)'});
+        copyTransition = title.parentElement.animate([{opacity:.3,transform:'translateY(19px)'},{opacity:1,transform:'none'}],
+          {duration:740,delay:90,fill:'backwards',easing:'cubic-bezier(.2,.7,.2,1)'});
       }
       original.src = asset;
       original.alt = 'Aven DNS ' + name + ' with demonstration data';
+    };
+    preload.onerror = () => {
+      if (request !== pending) return;
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === currentIndex));
+        tab.tabIndex = i === currentIndex ? 0 : -1;
+      });
+      panel.setAttribute('aria-labelledby', tabs[currentIndex].id);
+      if (document.activeElement === tabs[index]) tabs[currentIndex].focus();
     };
     preload.src = asset;
   }
