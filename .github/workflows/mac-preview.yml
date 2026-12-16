@@ -6,16 +6,18 @@ permissions:
   contents: read
 jobs:
   disk:
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     strategy:
       matrix:
         include:
           - chip: Apple-Silicon
             arch: arm64
+            runner: macos-latest
             sha: d908201af5fb09c111c09318f7ab30a9d8d7bbacce960b327f18093a946940d5
           - chip: Intel
             arch: x86_64
+            runner: macos-26-intel
             sha: 47aa33f020da40cc07f82dc687fac7f1f361944c899908357a20bb1949daff42
     steps:
       - name: Package and verify
@@ -48,3 +50,4 @@ jobs:
           path: '*.dmg'
           compression-level: 0
           if-no-files-found: error
+
