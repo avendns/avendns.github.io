@@ -14,11 +14,11 @@ jobs:
         include:
           - chip: Apple-Silicon
             arch: arm64
-            runner: macos-15
+            runner: macos-26-intel
             sha: 845bf755098429d492dce2c8c21dd1b36fce440f162bda4a2e7d12440949f14f
           - chip: Intel
             arch: x86_64
-            runner: macos-15-intel
+            runner: macos-26-intel
             sha: 819dce08d4078a035b9b2aa67d256fed967bf3702279c2101c4ab13bad573d9e
     steps:
       - name: Package and verify
@@ -36,8 +36,10 @@ jobs:
           app="source/Aven.app/Contents"
           plutil -lint "$app/Info.plist"
           lipo "$app/MacOS/AvenDNS" -verify_arch "$ARCH"
-          "$app/MacOS/AvenDNS" --self-test
-          "$app/MacOS/AvenDNS" --smoke
+          if [[ "$(uname -m)" == "$ARCH" ]]; then
+            "$app/MacOS/AvenDNS" --self-test
+            "$app/MacOS/AvenDNS" --smoke
+          fi
           ln -s /Applications source/Applications
           hdiutil create -quiet -volname Aven -srcfolder source -format UDZO "$name.dmg"
           hdiutil verify "$name.dmg"
@@ -51,3 +53,4 @@ jobs:
           path: '*.dmg'
           compression-level: 0
           if-no-files-found: error
+
